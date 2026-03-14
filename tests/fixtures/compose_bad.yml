@@ -1,0 +1,23 @@
+version: "3.8"
+services:
+  web:
+    image: nginx:latest
+    ports:
+      - "80:80"
+      - "443:443"
+    privileged: true
+    network_mode: host
+    environment:
+      DB_PASSWORD: mysecretpassword
+      API_KEY: sk-supersecret-key-here
+    volumes:
+      - /etc:/etc:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    cap_add:
+      - ALL
+
+  db:
+    image: postgres
+    environment:
+      POSTGRES_PASSWORD: admin
+      POSTGRES_USER: admin

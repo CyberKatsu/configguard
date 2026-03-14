@@ -1,0 +1,202 @@
+{# Injected via HTMX into #results — not a full page #}
+
+{% set sev_order = ['critical', 'high', 'medium', 'low'] %}
+{% set sev_colour = {
+  'critical': {'badge': 'badge-critical', 'bar': 'bg-red-500',    'border': 'severity-critical', 'text': 'text-red-400'},
+  'high':     {'badge': 'badge-high',     'bar': 'bg-orange-500', 'border': 'severity-high',     'text': 'text-orange-400'},
+  'medium':   {'badge': 'badge-medium',   'bar': 'bg-yellow-500', 'border': 'severity-medium',   'text': 'text-yellow-400'},
+  'low':      {'badge': 'badge-low',      'bar': 'bg-green-500',  'border': 'severity-low',      'text': 'text-green-400'},
+} %}
+
+{# Serialise report for export buttons #}
+<div class="animate-slide-up" id="dashboard-root"
+     data-report="{{ report.model_dump_json() | e }}">
+
+  {# ── Header row ─────────────────────────────────────────────────── #}
+  <div class="flex items-start justify-between mb-5 gap-4 flex-wrap">
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <span class="font-mono text-xs text-slate-500 bg-slate-800 border border-slate-700
+                     px-2 py-0.5 rounded">
+          {{ config_type_label }}
+        </span>
+        <span class="font-mono text-xs text-slate-500">
+          {{ summary.rules_run }} rules · {{ summary.total }} finding{{ 's' if summary.total != 1 else '' }}
+        </span>
+      </div>
+      <h2 class="text-xl font-semibold text-slate-100">Scan complete</h2>
+    </div>
+
+    {# Export buttons #}
+    <div class="flex gap-2">
+      <button onclick="exportReport('markdown')"
+        class="text-xs font-mono px-3 py-2 bg-slate-800 hover:bg-slate-700
+               border border-slate-700 hover:border-slate-600 text-slate-300
+               rounded-lg transition-colors flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+        </svg>
+        .md
+      </button>
+      <button onclick="exportReport('pdf')"
+        class="text-xs font-mono px-3 py-2 bg-slate-800 hover:bg-slate-700
+               border border-slate-700 hover:border-slate-600 text-slate-300
+               rounded-lg transition-colors flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+        </svg>
+        PDF
+      </button>
+    </div>
+  </div>
+
+  {# ── Severity summary bar ───────────────────────────────────────── #}
+  <div class="grid grid-cols-4 gap-3 mb-6">
+    {% for sev in sev_order %}
+      {% set count = summary[sev] %}
+      {% set colours = sev_colour[sev] %}
+      <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl p-3 text-center">
+        <div class="text-2xl font-mono font-bold {{ colours.text }} mb-0.5">
+          {{ count }}
+        </div>
+        <div class="text-xs font-mono text-slate-500 uppercase tracking-wider">
+          {{ sev }}
+        </div>
+        {% if count > 0 and summary.total > 0 %}
+          <div class="mt-2 h-1 rounded-full bg-slate-700">
+            <div class="{{ colours.bar }} h-1 rounded-full transition-all duration-500"
+                 style="width: {{ (count / summary.total * 100) | int }}%"></div>
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  {# ── No findings state ─────────────────────────────────────────── #}
+  {% if summary.total == 0 %}
+    <div class="flex flex-col items-center justify-center py-16 text-center
+                border border-dashed border-green-800/40 rounded-xl bg-green-900/10">
+      <svg class="w-12 h-12 text-green-500 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+          d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 
+             11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 
+             10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+      </svg>
+      <p class="text-green-400 font-mono font-medium">No issues found</p>
+      <p class="text-slate-500 font-mono text-xs mt-1">
+        {{ summary.rules_run }} rules passed
+      </p>
+    </div>
+
+  {# ── Findings list ─────────────────────────────────────────────── #}
+  {% else %}
+    <div class="space-y-3 max-h-[68vh] overflow-y-auto pr-1" id="findings-list">
+      {% for finding in findings %}
+        {% set sev = finding.severity %}
+        {% set colours = sev_colour.get(sev, sev_colour.low) %}
+        <details class="{{ colours.border }} bg-slate-800/50 hover:bg-slate-800/80
+                        border border-slate-700/60 rounded-xl overflow-hidden
+                        transition-colors group cursor-pointer"
+                 {% if loop.index <= 3 %}open{% endif %}>
+
+          <summary class="flex items-center gap-3 px-4 py-3 list-none select-none">
+            {# Severity badge #}
+            <span class="shrink-0 {{ colours.badge }} text-xs font-mono font-bold
+                         px-2 py-0.5 rounded uppercase tracking-wider">
+              {{ sev }}
+            </span>
+
+            {# Rule ID #}
+            <span class="shrink-0 text-xs font-mono text-slate-500">
+              {{ finding.rule_id }}
+            </span>
+
+            {# Title #}
+            <span class="flex-1 text-sm font-medium text-slate-200 truncate">
+              {{ finding.title }}
+            </span>
+
+            {# Line number #}
+            {% if finding.line_number %}
+              <span class="shrink-0 text-xs font-mono text-slate-600">
+                line {{ finding.line_number }}
+              </span>
+            {% endif %}
+
+            {# Chevron #}
+            <svg class="w-4 h-4 text-slate-600 group-open:rotate-180 transition-transform shrink-0"
+                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          {# Expanded body #}
+          <div class="px-4 pb-4 pt-1 border-t border-slate-700/40 space-y-3">
+
+            {# Description #}
+            <p class="text-sm text-slate-400 leading-relaxed">
+              {{ finding.description }}
+            </p>
+
+            {# Evidence snippet #}
+            {% if finding.evidence %}
+              <div>
+                <p class="text-xs font-mono text-slate-500 uppercase tracking-wider mb-1.5">
+                  Evidence
+                </p>
+                <pre class="text-xs font-mono text-slate-300 bg-slate-900/80 border
+                            border-slate-700/50 rounded-lg px-3 py-2.5 overflow-x-auto">{{ finding.evidence }}</pre>
+              </div>
+            {% endif %}
+
+            {# Remediation #}
+            <div>
+              <p class="text-xs font-mono text-slate-500 uppercase tracking-wider mb-1.5">
+                Remediation
+              </p>
+              <pre class="text-xs font-mono text-green-300 bg-green-950/40 border
+                          border-green-900/40 rounded-lg px-3 py-2.5 overflow-x-auto">{{ finding.remediation }}</pre>
+            </div>
+
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+</div>
+
+<script>
+async function exportReport(format) {
+  const root = document.getElementById('dashboard-root');
+  const reportJson = root.dataset.report;
+  let reportData;
+  try {
+    reportData = JSON.parse(reportJson);
+  } catch(e) {
+    alert('Could not serialise report data.');
+    return;
+  }
+
+  const res = await fetch(`/export/${format}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(reportData),
+  });
+
+  if (!res.ok) {
+    alert(`Export failed: ${res.status}`);
+    return;
+  }
+
+  const blob = await res.blob();
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = format === 'pdf' ? 'configguard-report.pdf' : 'configguard-report.md';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>

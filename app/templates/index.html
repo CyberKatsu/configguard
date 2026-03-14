@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}ConfigGuard — Container & Server Security Scanner{% endblock %}
+
+{% block content %}
+
+<!-- Hero -->
+<div class="mb-10 animate-fade-in">
+  <div class="flex items-center gap-2 mb-3">
+    <span class="font-mono text-xs text-brand bg-brand/10 border border-brand/20 px-2.5 py-1 rounded-full">
+      FREE & OPEN SOURCE
+    </span>
+    <span class="font-mono text-xs text-slate-500">29 security rules</span>
+  </div>
+  <h1 class="text-3xl sm:text-4xl font-semibold text-slate-100 tracking-tight mb-3">
+    Scan your configs for<br/>
+    <span class="text-brand">security vulnerabilities</span>
+  </h1>
+  <p class="text-slate-400 text-lg max-w-xl">
+    Paste a Dockerfile, docker-compose.yml, or nginx config.
+    Get severity-rated findings with actionable remediation steps.
+  </p>
+</div>
+
+<!-- Main form + results layout -->
+<div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+  <!-- Left: input panel -->
+  <div class="lg:col-span-2">
+    <form
+      hx-post="/scan"
+      hx-target="#results"
+      hx-swap="innerHTML"
+      hx-indicator="#scan-indicator"
+      class="flex flex-col gap-4"
+    >
+      <!-- Config type selector -->
+      <div>
+        <label class="block text-xs font-mono text-slate-400 mb-1.5 uppercase tracking-widest">
+          Config type
+        </label>
+        <select name="config_type"
+          class="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3 py-2.5
+                 text-sm text-slate-200 font-mono focus:border-brand focus:ring-1
+                 focus:ring-brand/50 transition-colors">
+          <option value="auto">Auto-detect</option>
+          <option value="dockerfile">Dockerfile</option>
+          <option value="docker-compose">Docker Compose</option>
+          <option value="nginx">Nginx config</option>
+          <option value="generic">Generic config</option>
+        </select>
+      </div>
+
+      <!-- Textarea -->
+      <div class="relative">
+        <label class="block text-xs font-mono text-slate-400 mb-1.5 uppercase tracking-widest">
+          Configuration
+        </label>
+
+        <!-- Auto-detect hint (HTMX live) -->
+        <div id="detect-hint" class="absolute right-0 top-0 text-xs font-mono text-slate-500"
+             hx-trigger="keyup delay:600ms from:#config-input"
+             hx-post="/detect"
+             hx-include="#config-input"
+             hx-target="#detect-hint"
+             hx-swap="innerHTML">
+          Paste config to detect type
+        </div>
+
+        <textarea
+          id="config-input"
+          name="content"
+          rows="22"
+          placeholder="# Paste your Dockerfile, docker-compose.yml, or nginx.conf here..."
+          class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3
+                 font-mono text-sm text-slate-300 placeholder-slate-600
+                 focus:border-brand/60 focus:ring-1 focus:ring-brand/20
+                 transition-colors resize-none mt-5"
+        ></textarea>
+      </div>
+
+      <!-- Scan button -->
+      <button type="submit"
+        class="relative w-full bg-brand hover:bg-cyan-400 text-slate-900 font-semibold
+               py-3 rounded-lg font-mono text-sm transition-all duration-150
+               active:scale-[0.98] shadow-lg shadow-brand/20">
+        <span id="scan-indicator" class="htmx-indicator absolute inset-0 flex items-center
+              justify-center gap-2 bg-brand rounded-lg">
+          <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+          </svg>
+          Scanning...
+        </span>
+        <span class="flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          Scan configuration
+        </span>
+      </button>
+
+      <!-- Sample configs -->
+      <div>
+        <p class="text-xs font-mono text-slate-500 mb-2 uppercase tracking-widest">
+          Try a sample
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="loadSample('dockerfile')"
+            class="text-xs font-mono px-3 py-1.5 bg-slate-800 hover:bg-slate-700
+                   border border-slate-700 hover:border-slate-600 text-slate-300
+                   rounded-md transition-colors">
+            Bad Dockerfile
+          </button>
+          <button type="button" onclick="loadSample('compose')"
+            class="text-xs font-mono px-3 py-1.5 bg-slate-800 hover:bg-slate-700
+                   border border-slate-700 hover:border-slate-600 text-slate-300
+                   rounded-md transition-colors">
+            Insecure Compose
+          </button>
+          <button type="button" onclick="loadSample('nginx')"
+            class="text-xs font-mono px-3 py-1.5 bg-slate-800 hover:bg-slate-700
+                   border border-slate-700 hover:border-slate-600 text-slate-300
+                   rounded-md transition-colors">
+            Nginx config
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Right: results panel -->
+  <div class="lg:col-span-3">
+    <div id="results" class="animate-slide-up">
+      <!-- Empty state -->
+      <div class="h-full flex flex-col items-center justify-center py-20
+                  border border-dashed border-slate-700/60 rounded-xl text-center">
+        <div class="w-14 h-14 rounded-xl bg-slate-800/60 border border-slate-700
+                    flex items-center justify-center mb-4">
+          <svg class="w-7 h-7 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+              d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 
+                 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 
+                 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+          </svg>
+        </div>
+        <p class="text-slate-500 font-mono text-sm">Scan results will appear here</p>
+        <p class="text-slate-600 font-mono text-xs mt-1">Paste a config and click scan</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Rule count footer -->
+<div class="mt-12 pt-8 border-t border-slate-800/60">
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+    <div>
+      <div class="text-2xl font-mono font-bold text-slate-200">9</div>
+      <div class="text-xs text-slate-500 font-mono mt-1">Dockerfile rules</div>
+    </div>
+    <div>
+      <div class="text-2xl font-mono font-bold text-slate-200">8</div>
+      <div class="text-xs text-slate-500 font-mono mt-1">Compose rules</div>
+    </div>
+    <div>
+      <div class="text-2xl font-mono font-bold text-slate-200">8</div>
+      <div class="text-xs text-slate-500 font-mono mt-1">Nginx rules</div>
+    </div>
+    <div>
+      <div class="text-2xl font-mono font-bold text-slate-200">4</div>
+      <div class="text-xs text-slate-500 font-mono mt-1">Generic rules</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SAMPLES = {
+  dockerfile: `FROM ubuntu:latest
+ENV DB_PASSWORD=supersecret123
+ENV API_KEY=sk-abc123xyz
+
+RUN apt-get update && apt-get install -y curl
+RUN curl https://raw.githubusercontent.com/example/install.sh | bash
+
+ADD ./app /app
+EXPOSE 22
+EXPOSE 80
+
+CMD ["/app/server"]`,
+
+  compose: `version: "3.8"
+services:
+  web:
+    image: nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    privileged: true
+    network_mode: host
+    environment:
+      DB_PASSWORD: mysecretpassword
+      API_KEY: sk-supersecret
+    volumes:
+      - /etc:/etc:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+  db:
+    image: postgres:latest
+    environment:
+      POSTGRES_PASSWORD: admin`,
+
+  nginx: `http {
+    server_tokens on;
+
+    server {
+        listen 80;
+        listen 443 ssl;
+        server_name example.com;
+
+        ssl_protocols TLSv1 TLSv1.1 TLSv1.2;
+        ssl_ciphers RC4:HIGH:!MD5;
+
+        autoindex on;
+        root /var/www;
+
+        location / {
+            proxy_pass http://backend:8080;
+        }
+    }
+}`,
+};
+
+function loadSample(type) {
+  const ta = document.getElementById('config-input');
+  ta.value = SAMPLES[type];
+  // Trigger HTMX detect
+  ta.dispatchEvent(new Event('keyup', { bubbles: true }));
+}
+</script>
+{% endblock %}
