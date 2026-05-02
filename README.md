@@ -6,6 +6,8 @@ ConfigGuard analyses Dockerfiles, docker-compose files, and nginx configurations
 
 **Live demo:** [configguard.onrender.com](https://configguard.onrender.com) *(free tier — may take 30s to wake)*
 
+![Main screen](image-1.png)
+
 ---
 
 ## Problem statement
@@ -111,11 +113,11 @@ ConfigGuard provides a fast, zero-dependency scan that catches these issues befo
 
 ## Quickstart
 
-### Run locally
+### Run locally (Python)
 
 ```bash
 # Clone
-git clone https://github.com/yourusername/configguard.git
+git clone https://github.com/thomasreddit/configguard.git
 cd configguard
 
 # Install dependencies (Python 3.12+)
@@ -126,6 +128,19 @@ pip install -r requirements.txt
 uvicorn main:app --reload
 
 # Open http://localhost:8000
+```
+
+### Run with Docker Compose
+
+```bash
+# Clone and navigate
+git clone https://github.com/thomasreddit/configguard.git
+cd configguard
+
+# Start the app (port 7531)
+docker compose up --build
+
+# Open http://localhost:7531
 ```
 
 ### Run tests
@@ -276,6 +291,20 @@ configguard/
 
 ---
 
+## Security considerations
+
+**What ConfigGuard scans:** raw configuration files provided by users (Dockerfile, docker-compose.yml, nginx.conf, etc.).
+
+**What ConfigGuard does NOT do:**
+- Store, log, or transmit your configurations anywhere
+- Access your Docker daemon or container registry
+- Execute any code in the scanned configs
+- Require authentication or API keys
+
+**Data handling:** All scans are stateless. Configuration content is held in memory during the scan and discarded immediately after. The API and UI do not persist user data.
+
+---
+
 ## Deployment (Render.com — free tier)
 
 1. Fork or push this repo to GitHub
@@ -314,4 +343,4 @@ MSc Computer Science (Wrexham University, Merit) · Modules: Security and Risk M
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+GNU General Public License v3. See [LICENSE](LICENSE).

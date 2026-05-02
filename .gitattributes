@@ -1,0 +1,28 @@
+# Ensure consistent line endings across platforms
+* text=auto
+
+# Python
+*.py text eol=lf
+
+# Shell
+*.sh text eol=lf
+*.bash text eol=lf
+
+# YAML
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Markdown
+*.md text eol=lf
+
+# Docker
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+docker-compose.yml text eol=lf
+
+# Git
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# JSON
+*.json text eol=lf
